@@ -1,385 +1,612 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>اسکن کارت دانش‌آموز | بوفه مدرسه</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>اسکنر سریع بوفه و حضور غیاب</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: Tahoma, Arial, sans-serif; }
+  body { background: #eef2f5; color: #222; padding: 8px; display: flex; justify-content: center; }
+  .app { width: 100%; max-width: 540px; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.12); padding-bottom: 12px; }
+  .header { background: #0069d9; color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .header h1 { font-size: 17px; }
+  #status { font-size: 12px; background: rgba(0,0,0,0.25); padding: 4px 8px; border-radius: 6px; }
 
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  .video-wrap { position: relative; width: 100%; height: 280px; background: #000; overflow: hidden; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scan-guide { position: absolute; inset: 12%; border: 2px dashed rgba(255,255,255,0.65); border-radius: 12px; pointer-events: none; }
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.75); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 15px; font-size: 14px; z-index: 5; }
+  .flash { position: absolute; inset: 0; background: rgba(40,167,69,0.45); opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 4; }
+  .flash.active { opacity: 1; }
 
-  <style>
-    * { box-sizing: border-box; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; }
+  .btn { padding: 12px 8px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; color: #fff; cursor: pointer; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { background: #ccc !important; cursor: not-allowed; }
+  #startBtn { background: #28a745; grid-column: span 2; font-size: 17px; }
+  #stopBtn { background: #dc3545; }
+  #switchBtn { background: #343a40; }
+  #torchBtn { background: #6c757d; }
 
-    body {
-      margin: 0;
-      padding: 20px;
-      font-family: Tahoma, Arial, sans-serif;
-      background: linear-gradient(135deg, #10243e, #176b87);
-      color: #fff;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 0 10px 8px; text-align: center; }
+  .stat { background: #f8f9fa; border: 1px solid #e2e6ea; border-radius: 8px; padding: 6px 2px; }
+  .stat b { display: block; font-size: 17px; color: #0069d9; }
+  .stat span { font-size: 11px; color: #666; }
 
-    .container {
-      width: 100%;
-      max-width: 460px;
-      background: #fff;
-      color: #243447;
-      border-radius: 22px;
-      padding: 24px;
-      text-align: center;
-      box-shadow: 0 15px 45px rgba(0,0,0,.25);
-    }
+  .code-panel { margin: 0 10px 10px; padding: 12px; background: #e8f4ff; border: 2px solid #0069d9; border-radius: 10px; }
+  .code-panel label { display: block; font-size: 13px; font-weight: bold; color: #004085; margin-bottom: 6px; }
+  #targetBox { width: 100%; padding: 11px; font-size: 20px; font-weight: bold; text-align: center; border: 1px solid #b8daff; border-radius: 7px; background: #fff; color: #111; }
+  .code-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .code-actions button { flex: 1; padding: 8px; font-size: 13px; border-radius: 6px; border: none; color: #fff; font-weight: bold; cursor: pointer; }
+  #copyBtn { background: #0069d9; }
+  #clearInputBtn { background: #6c757d; }
 
-    h2 {
-      margin: 5px 0 10px;
-      color: #123b59;
-    }
+  .list-panel { margin: 0 10px 10px; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+  .list-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f1f3f5; }
+  .list-header h2 { font-size: 15px; }
+  #clearListBtn { background: transparent; color: #dc3545; border: 1px solid #dc3545; padding: 4px 8px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+  .table-wrap { max-height: 220px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 6px; border-bottom: 1px solid #eee; text-align: right; }
+  th { background: #fafafa; color: #555; font-size: 12px; position: sticky; top: 0; }
+  .tag-new { background: #d4edda; color: #155724; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+  .tag-repeat { background: #fff3cd; color: #856404; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
 
-    .subtitle {
-      color: #718096;
-      font-size: 13px;
-      margin-bottom: 20px;
-      line-height: 1.8;
-    }
-
-    #reader {
-      width: 100%;
-      overflow: hidden;
-      border-radius: 14px;
-      border: 2px solid #dce6ee;
-      min-height: 100px;
-    }
-
-    button {
-      width: 100%;
-      border: none;
-      border-radius: 12px;
-      padding: 15px;
-      margin-top: 12px;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    .start {
-      background: #087f5b;
-      color: white;
-      display: none;
-    }
-
-    .stop {
-      background: #d94848;
-      color: white;
-    }
-
-    .send {
-      background: #1769aa;
-      color: white;
-    }
-
-    .manual {
-      margin-top: 22px;
-      padding-top: 18px;
-      border-top: 1px solid #e5e7eb;
-    }
-
-    input {
-      width: 100%;
-      padding: 14px;
-      border: 1px solid #cbd5e0;
-      border-radius: 10px;
-      font-size: 17px;
-      text-align: center;
-      direction: ltr;
-      margin-top: 10px;
-    }
-
-    #status {
-      background: #edf2f7;
-      color: #334155;
-      padding: 12px;
-      border-radius: 10px;
-      margin-top: 15px;
-      font-size: 13px;
-      line-height: 1.9;
-    }
-
-    .footer {
-      margin-top: 18px;
-      font-size: 11px;
-      color: #94a3b8;
-    }
-  </style>
+  .webhook { margin: 0 10px; padding: 10px; background: #f8f9fa; border: 1px dashed #bbb; border-radius: 8px; }
+  .webhook label { font-size: 12px; color: #444; display: block; margin-bottom: 5px; }
+  .webhook input { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; direction: ltr; }
+</style>
 </head>
-
 <body>
 
-<div class="container">
-
-  <h2>📷 اسکن کارت دانش‌آموز</h2>
-
-  <div class="subtitle">
-    دوربین به‌صورت خودکار فعال می‌شود.
-    کارت دانش‌آموز را مقابل دوربین بگیرید.
+<div class="app">
+  <div class="header">
+    <h1>اسکنر سریع بوفه و حضور غیاب</h1>
+    <span id="status">آماده</span>
   </div>
 
-  <div id="reader"></div>
-
-  <button class="start" id="startBtn" onclick="startScanner()">
-    تلاش مجدد برای بازکردن دوربین
-  </button>
-
-  <button class="stop" onclick="stopScanner()">
-    توقف دوربین
-  </button>
-
-  <div class="manual">
-    <strong>ورود دستی کد دانش‌آموز</strong>
-
-    <input
-      type="text"
-      id="manualCode"
-      placeholder="کد دانش‌آموز"
-      autocomplete="off"
-    >
-
-    <button class="send" onclick="sendManualCode()">
-      تأیید و ارسال کد
-    </button>
+  <div class="video-wrap">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="scan-guide"></div>
+    <div class="flash" id="flash"></div>
+    <div class="overlay" id="overlay">برای شروع روی دکمه سبز بزنید</div>
   </div>
 
-  <div id="status">
-    در حال آماده‌سازی دوربین...
+  <div class="buttons">
+    <button id="startBtn" class="btn">شروع اسکن مستمر</button>
+    <button id="stopBtn" class="btn" disabled>توقف</button>
+    <button id="switchBtn" class="btn" disabled>تغییر دوربین</button>
+    <button id="torchBtn" class="btn" disabled>چراغ قوه</button>
   </div>
 
-  <div class="footer">
-    سامانه کیف پول هوشمند بوفه مدرسه شهید اسحاقی
+  <div class="stats">
+    <div class="stat"><b id="totalCount">0</b><span>کل اسکن</span></div>
+    <div class="stat"><b id="uniqueCount">0</b><span>کد یکتا</span></div>
+    <div class="stat"><b id="lastTime">--:--</b><span>آخرین اسکن</span></div>
   </div>
 
+  <div class="code-panel">
+    <label>کادر کد اختصاصی (آخرین اسکن):</label>
+    <input id="targetBox" type="text" readonly placeholder="کد اسکن‌شده اینجا قرار می‌گیرد...">
+    <div class="code-actions">
+      <button id="copyBtn">کپی کد</button>
+      <button id="clearInputBtn">خالی کردن</button>
+    </div>
+  </div>
+
+  <div class="list-panel">
+    <div class="list-header">
+      <h2>پنل زنده حضور و غیاب</h2>
+      <button id="clearListBtn">پاک کردن لیست</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ساعت</th>
+            <th>کد</th>
+            <th>وضعیت</th>
+          </tr>
+        </thead>
+        <tbody id="listBody">
+          <tr><td colspan="3" style="text-align:center;color:#999;">هنوز کدی اسکن نشده است.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="webhook">
+    <label>آدرس وب‌هوک برای ارسال کد به پنل دیگر (اختیاری):</label>
+    <input id="webhookUrl" type="url" placeholder="https://example.com/api/attendance">
+  </div>
 </div>
 
 <script>
+(function(){
+  const video = document.getElementById('video');
+  const overlay = document.getElementById('overlay');
+  const flash = document.getElementById('flash');
+  const statusEl = document.getElementById('status');
 
-let scanner = null;
-let scanning = false;
-let starting = false;
-let sending = false;
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const switchBtn = document.getElementById('switchBtn');
+  const torchBtn = document.getElementById('torchBtn');
 
-function showStatus(message) {
-  document.getElementById("status").innerText = message;
-}
+  const targetBox = document.getElementById('targetBox');
+  const copyBtn = document.getElementById('copyBtn');
+  const clearInputBtn = document.getElementById('clearInputBtn');
+  const clearListBtn = document.getElementById('clearListBtn');
 
-async function startScanner() {
+  const totalCountEl = document.getElementById('totalCount');
+  const uniqueCountEl = document.getElementById('uniqueCount');
+  const lastTimeEl = document.getElementById('lastTime');
+  const listBody = document.getElementById('listBody');
+  const webhookInput = document.getElementById('webhookUrl');
 
-  if (scanning || starting || sending) return;
+  let stream = null;
+  let running = false;
+  let scanTimer = null;
+  let audioCtx = null;
+  let detector = null;
+  let jsQrLoaded = false;
+  let jsQrLoading = false;
+  let canvas = document.createElement('canvas');
+  let ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-  if (!window.isSecureContext) {
-    showStatus("خطا: صفحه باید با HTTPS باز شود.");
-    document.getElementById("startBtn").style.display = "block";
-    return;
+  let devices = [];
+  let currentDeviceIndex = 0;
+  let torchOn = false;
+  let wakeLock = null;
+
+  let totalScans = 0;
+  const uniqueCodes = new Set();
+  const lastSeen = {};
+  const repeatCounts = {};
+
+  const COOLDOWN_MS = 2000;
+
+  function setStatus(text, bg) {
+    statusEl.textContent = text;
+    statusEl.style.background = bg || 'rgba(0,0,0,0.25)';
   }
 
-  if (!navigator.mediaDevices ||
-      !navigator.mediaDevices.getUserMedia) {
-    showStatus("مرورگر از دسترسی دوربین پشتیبانی نمی‌کند.");
-    document.getElementById("startBtn").style.display = "block";
-    return;
-  }
-
-  if (typeof Html5Qrcode === "undefined") {
-    showStatus("کتابخانه اسکنر بارگذاری نشده است. اتصال اینترنت را بررسی کنید.");
-    document.getElementById("startBtn").style.display = "block";
-    return;
-  }
-
-  starting = true;
-  document.getElementById("startBtn").style.display = "none";
-
-  try {
-
-    showStatus("در حال فعال‌سازی خودکار دوربین...");
-
-    if (scanner) {
-      try {
-        await scanner.clear();
-      } catch(e) {}
-      scanner = null;
-    }
-
-    scanner = new Html5Qrcode("reader");
-
-    const cameras = await Html5Qrcode.getCameras();
-
-    if (!cameras || cameras.length === 0) {
-      throw new Error("هیچ دوربینی پیدا نشد.");
-    }
-
-    let cameraId = cameras[0].id;
-
-    const backCamera = cameras.find(c =>
-      /back|rear|environment|پشت|عقب/i.test(c.label)
-    );
-
-    if (backCamera) {
-      cameraId = backCamera.id;
-    }
-
-    await scanner.start(
-      cameraId,
-      {
-        fps: 10,
-        qrbox: {
-          width: 250,
-          height: 250
-        },
-        aspectRatio: 1
-      },
-
-      async decodedText => {
-
-        if (sending) return;
-
-        sending = true;
-
-        const code = String(decodedText).trim();
-
-        showStatus("کد شناسایی شد. در حال ارسال...");
-
-        await stopScanner();
-
-        sendCode(code);
-      },
-
-      errorMessage => {
-        // خطاهای عادی هنگام جست‌وجوی QR نادیده گرفته می‌شوند.
+  function initAudio() {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       }
-    );
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    } catch(e) {}
+  }
 
-    scanning = true;
+  function beep() {
+    try {
+      initAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 1450;
+      gain.gain.value = 0.15;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.11);
+    } catch(e) {}
+    if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
+  }
 
-    showStatus("دوربین فعال است. کارت دانش‌آموز را مقابل دوربین بگیرید.");
+  function showOverlay(text) {
+    overlay.style.display = 'flex';
+    overlay.textContent = text;
+  }
 
-  } catch (error) {
+  function hideOverlay() {
+    overlay.style.display = 'none';
+  }
 
-    scanning = false;
+  async function keepScreenAwake() {
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch(e) {}
+  }
 
-    if (scanner) {
+  function releaseScreenAwake() {
+    try {
+      if (wakeLock) {
+        wakeLock.release();
+        wakeLock = null;
+      }
+    } catch(e) {}
+  }
+
+  function setupDetector() {
+    if ('BarcodeDetector' in window) {
       try {
-        await scanner.clear();
-      } catch(e) {}
-      scanner = null;
+        detector = new BarcodeDetector({
+          formats: ['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e','itf','codabar']
+        });
+      } catch(e) {
+        detector = null;
+      }
+    }
+  }
+
+  function loadJsQrFallback() {
+    if (jsQrLoaded || jsQrLoading || detector) return;
+    jsQrLoading = true;
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js',
+      'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'
+    ];
+    let idx = 0;
+    function tryLoad() {
+      if (idx >= urls.length) {
+        jsQrLoading = false;
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = urls[idx++];
+      s.onload = () => {
+        jsQrLoaded = !!window.jsQR;
+        jsQrLoading = false;
+      };
+      s.onerror = () => tryLoad();
+      document.head.appendChild(s);
+    }
+    tryLoad();
+  }
+
+  async function startCamera() {
+    initAudio();
+    stopCamera(false);
+    showOverlay('در حال روشن کردن دوربین...');
+    setStatus('در حال باز کردن', '#007bff');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showOverlay('مرورگر شما اجازه دسترسی به دوربین را نمی‌دهد یا صفحه روی آدرس امن باز نشده است.');
+      setStatus('خطا', '#dc3545');
+      return;
     }
 
-    let message = error.message || String(error);
+    const constraintsList = [
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+      { video: { facingMode: 'environment' }, audio: false },
+      { video: true, audio: false }
+    ];
 
-    if (error.name === "NotAllowedError" ||
-        error.name === "PermissionDeniedError") {
-      message = "دسترسی دوربین رد شده است. مجوز دوربین مرورگر را فعال کنید.";
+    let lastErr = null;
+    for (const constraints of constraintsList) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        lastErr = null;
+        break;
+      } catch(err) {
+        lastErr = err;
+      }
     }
 
-    if (error.name === "NotFoundError") {
-      message = "دوربینی روی دستگاه پیدا نشد.";
+    if (!stream) {
+      console.error(lastErr);
+      const msg = String(lastErr || '');
+      if (msg.includes('NotAllowed') || msg.includes('Permission')) {
+        showOverlay('دسترسی دوربین رد شده است. از قفل کنار آدرس سایت، دوربین را روی اجازه بگذارید.');
+        setStatus('بدون مجوز', '#dc3545');
+      } else {
+        showOverlay('خطا در باز کردن دوربین: ' + msg);
+        setStatus('خطا', '#dc3545');
+      }
+      return;
     }
 
-    if (error.name === "NotReadableError") {
-      message = "دوربین توسط برنامه دیگری در حال استفاده است.";
+    video.srcObject = stream;
+    try {
+      await video.play();
+    } catch(e) {}
+
+    running = true;
+    hideOverlay();
+    setStatus('در حال اسکن مستمر', '#28a745');
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    switchBtn.disabled = false;
+    torchBtn.disabled = false;
+
+    keepScreenAwake();
+    setupDetector();
+    if (!detector) loadJsQrFallback();
+
+    try {
+      devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    } catch(e) {
+      devices = [];
     }
 
-    showStatus("خطا در فعال‌سازی دوربین: " + message);
-
-    document.getElementById("startBtn").style.display = "block";
-
-  } finally {
-    starting = false;
-  }
-}
-
-async function stopScanner() {
-
-  if (!scanner) {
-    scanning = false;
-    return;
+    startScanLoop();
   }
 
-  const currentScanner = scanner;
+  function stopCamera(showMsg = true) {
+    running = false;
+    if (scanTimer) {
+      clearInterval(scanTimer);
+      scanTimer = null;
+    }
+    releaseScreenAwake();
 
-  scanning = false;
-  scanner = null;
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+    video.srcObject = null;
 
-  try {
-    await currentScanner.stop();
-  } catch(e) {}
+    torchOn = false;
+    torchBtn.textContent = 'چراغ قوه';
 
-  try {
-    await currentScanner.clear();
-  } catch(e) {}
-}
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    switchBtn.disabled = true;
+    torchBtn.disabled = true;
 
-function sendManualCode() {
-
-  const code = document
-    .getElementById("manualCode")
-    .value.trim();
-
-  if (!code) {
-    showStatus("ابتدا کد دانش‌آموز را وارد کنید.");
-    return;
+    if (showMsg) {
+      setStatus('متوقف', '#6c757d');
+      showOverlay('اسکن متوقف شد. برای ادامه روی دکمه سبز بزنید.');
+    }
   }
 
-  sendCode(code);
-}
-
-function sendCode(code) {
-
-  code = String(code || "").trim();
-
-  if (!code) {
-    showStatus("کد معتبر نیست.");
-    sending = false;
-    return;
+  function startScanLoop() {
+    if (scanTimer) clearInterval(scanTimer);
+    scanTimer = setInterval(scanFrame, 80);
   }
 
-  if (!window.opener || window.opener.closed) {
+  async function scanFrame() {
+    if (!running || !stream) return;
+    if (video.readyState < 2 || video.videoWidth === 0) return;
 
-    showStatus(
-      "صفحه اصلی سامانه باز نیست. اسکنر را از داخل پنل مسئول بوفه باز کنید."
-    );
+    // روش اول: موتور بومی مرورگر (فوق سریع)
+    if (detector) {
+      try {
+        const barcodes = await detector.detect(video);
+        if (barcodes && barcodes.length > 0) {
+          for (const b of barcodes) {
+            if (b && b.rawValue) {
+              handleCode(b.rawValue);
+              return;
+            }
+          }
+        }
+        return;
+      } catch(e) {
+        // اگر موتور بومی خطا داد، می‌رود سراغ روش دوم
+      }
+    }
 
-    sending = false;
-    return;
+    // روش دوم: jsQR روی فریم کوچک‌شده برای سرعت بالا
+    if (!jsQrLoaded || !window.jsQR) return;
+
+    const targetWidth = 640;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return;
+
+    const scale = Math.min(1, targetWidth / vw);
+    const w = Math.max(1, Math.floor(vw * scale));
+    const h = Math.max(1, Math.floor(vh * scale));
+
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    ctx.drawImage(video, 0, 0, w, h);
+    try {
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const result = window.jsQR(imageData.data, w, h, { inversionAttempts: 'dontInvert' });
+      if (result && result.data) {
+        handleCode(result.data);
+      }
+    } catch(e) {}
   }
 
-  showStatus("کد در حال ارسال به سامانه...");
+  function formatTime(d) {
+    return String(d.getHours()).padStart(2,'0') + ':' +
+           String(d.getMinutes()).padStart(2,'0') + ':' +
+           String(d.getSeconds()).padStart(2,'0');
+  }
 
-  window.opener.postMessage(
-    {
-      type: "BUFFET_QR_SCANNED",
-      code: code
-    },
-    "*"
-  );
+  function handleCode(raw) {
+    const code = String(raw).trim();
+    if (!code) return;
 
-  showStatus("کد ارسال شد. این پنجره را می‌توانید ببندید.");
+    const now = Date.now();
+    if (lastSeen[code] && (now - lastSeen[code]) < COOLDOWN_MS) {
+      return;
+    }
+    lastSeen[code] = now;
 
-  setTimeout(() => {
-    window.close();
-  }, 1200);
-}
+    beep();
 
-// فعال‌سازی خودکار دوربین پس از بازشدن صفحه
-window.addEventListener("load", function() {
+    // افکت سبز
+    flash.classList.add('active');
+    setTimeout(() => flash.classList.remove('active'), 150);
 
-  setTimeout(function() {
-    startScanner();
-  }, 700);
+    // قرار دادن کد در کادر اختصاصی
+    targetBox.value = code;
 
-});
+    const timeStr = formatTime(new Date());
+    totalScans++;
+    totalCountEl.textContent = totalScans;
+    lastTimeEl.textContent = timeStr.slice(0,5);
 
+    const isNew = !uniqueCodes.has(code);
+    if (isNew) {
+      uniqueCodes.add(code);
+      uniqueCountEl.textContent = uniqueCodes.size;
+    }
+    repeatCounts[code] = (repeatCounts[code] || 0) + 1;
+
+    addRow(timeStr, code, isNew, repeatCounts[code]);
+    broadcastCode(code, timeStr, isNew);
+
+    setStatus(isNew ? 'ثبت شد ✓' : 'اسکن تکراری', isNew ? '#28a745' : '#ffc107');
+    setTimeout(() => {
+      if (running) setStatus('در حال اسکن مستمر', '#28a745');
+    }, 800);
+  }
+
+  function addRow(timeStr, code, isNew, count) {
+    if (listBody.children.length === 1 && listBody.children[0].textContent.includes('هنوز کدی')) {
+      listBody.innerHTML = '';
+    }
+    const tr = document.createElement('tr');
+
+    const tdTime = document.createElement('td');
+    tdTime.textContent = timeStr;
+
+    const tdCode = document.createElement('td');
+    tdCode.style.fontWeight = 'bold';
+    tdCode.textContent = code;
+
+    const tdStatus = document.createElement('td');
+    const span = document.createElement('span');
+    if (isNew) {
+      span.className = 'tag-new';
+      span.textContent = 'حاضر';
+    } else {
+      span.className = 'tag-repeat';
+      span.textContent = 'تکراری (' + count + ')';
+    }
+    tdStatus.appendChild(span);
+
+    tr.appendChild(tdTime);
+    tr.appendChild(tdCode);
+    tr.appendChild(tdStatus);
+    listBody.prepend(tr);
+  }
+
+  function broadcastCode(code, timeStr, isNew) {
+    const payload = { code, time: timeStr, timestamp: new Date().toISOString(), isNew };
+    try {
+      localStorage.setItem('last_scanned_code', JSON.stringify(payload));
+    } catch(e) {}
+
+    try {
+      const bc = new BroadcastChannel('attendance_panel');
+      bc.postMessage(payload);
+      bc.close();
+    } catch(e) {}
+
+    const url = webhookInput.value.trim();
+    if (url) {
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    }
+  }
+
+  async function switchCamera() {
+    if (!running) return;
+    let list = [];
+    try {
+      list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    } catch(e) {}
+
+    if (list.length < 2) {
+      alert('دوربین دیگری پیدا نشد.');
+      return;
+    }
+
+    devices = list;
+    currentDeviceIndex = (currentDeviceIndex + 1) % devices.length;
+    const nextId = devices[currentDeviceIndex].deviceId;
+
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { deviceId: { exact: nextId }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      torchOn = false;
+      torchBtn.textContent = 'چراغ قوه';
+    } catch(e) {
+      // برگشت به دوربین عقب
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        video.srcObject = stream;
+        await video.play();
+      } catch(err) {
+        showOverlay('خطا در تغییر دوربین');
+      }
+    }
+  }
+
+  async function toggleTorch() {
+    if (!stream) return;
+    const track = stream.getVideoTracks()[0];
+    if (!track) return;
+
+    try {
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      if (!caps.torch) {
+        alert('این گوشی یا مرورگر چراغ قوه را پشتیبانی نمی‌کند.');
+        return;
+      }
+      torchOn = !torchOn;
+      await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+      torchBtn.textContent = torchOn ? 'خاموش کردن چراغ' : 'چراغ قوه';
+    } catch(e) {
+      alert('امکان کنترل چراغ قوه وجود ندارد.');
+    }
+  }
+
+  startBtn.addEventListener('click', startCamera);
+  stopBtn.addEventListener('click', () => stopCamera(true));
+  switchBtn.addEventListener('click', switchCamera);
+  torchBtn.addEventListener('click', toggleTorch);
+
+  copyBtn.addEventListener('click', () => {
+    const val = targetBox.value;
+    if (!val) return;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(val).then(() => {
+        copyBtn.textContent = 'کپی شد ✓';
+        setTimeout(() => copyBtn.textContent = 'کپی کد', 1200);
+      });
+    }
+  });
+
+  clearInputBtn.addEventListener('click', () => {
+    targetBox.value = '';
+  });
+
+  clearListBtn.addEventListener('click', () => {
+    listBody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#999;">هنوز کدی اسکن نشده است.</td></tr>';
+    totalScans = 0;
+    uniqueCodes.clear();
+    totalCountEl.textContent = '0';
+    uniqueCountEl.textContent = '0';
+    lastTimeEl.textContent = '--:--';
+    for (const k in lastSeen) delete lastSeen[k];
+    for (const k in repeatCounts) delete repeatCounts[k];
+  });
+
+  // اگر صفحه از حالت خواب برگشت، دوباره روشن نگه دار
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && running) keepScreenAwake();
+  });
+})();
 </script>
-
 </body>
 </html>
